@@ -78,8 +78,9 @@ eas build -p android --profile production    # AAB firmado para Play Store
 eas submit -p android                        # (opcional) subida a la consola
 ```
 
-El keystore lo gestiona EAS (guárdalo con cuidado: es crítico para futuras
-actualizaciones). `applicationId` = `com.ikerlorente11.retobox` (ver `app.json`).
+El keystore y la cuenta de servicio de Play están guardados en EAS, así que se puede
+compilar y subir desde cualquier PC sin copiar nada (el keystore es crítico para futuras
+actualizaciones: no borrarlo de EAS). `applicationId` = `com.ikerlorente11.retobox` (ver `app.json`).
 
 ## 🔄 Publicar actualizaciones
 
@@ -92,7 +93,7 @@ Dos vías según lo que cambie:
 
 La *runtime version* sigue la versión de la app (`appVersion`): tras un build nuevo con otra
 versión, los binarios antiguos dejan de recibir OTAs (protección de compatibilidad).
-La subida automática usa `credentials/play-service-account.json` (gitignored).
+La subida automática usa la cuenta de servicio de Play guardada en EAS (nada que guardar en el PC).
 
 ## ⚠️ Notas de scope (ver plan)
 

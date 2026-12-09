@@ -39,8 +39,7 @@
       "android": {
         "track": "production",
         "releaseStatus": "completed",
-        "changesNotSentForReview": false,
-        "serviceAccountKeyPath": "./credentials/play-service-account.json"
+        "changesNotSentForReview": false
       }
     }
   }
