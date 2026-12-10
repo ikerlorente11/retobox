@@ -42,6 +42,8 @@ SQLite**, sin backend ni conexión. Ver [`mobile/README.md`](./mobile/README.md)
 - 📤 **Exportar / importar** retos (de la colección activa) y grupos de Combos a fichero, con dedup.
 - 🌍 **Bilingüe castellano / inglés** con selector en Ajustes (por defecto castellano).
 - 🌙☀️ **Tema oscuro neón y tema claro** elegibles en Ajustes (se recuerda entre sesiones).
+- 🔠 **Tamaño de la interfaz (web)** en Ajustes: de «Muy pequeño» a «Muy grande», escala textos,
+  botones, tarjetas y el sorteo (se recuerda en el navegador).
 - 💎 Glassmorphism, responsive (móvil y tablet), microinteracciones y confeti.
 
 ## 🏗️ Stack

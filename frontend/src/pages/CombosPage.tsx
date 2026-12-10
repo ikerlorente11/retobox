@@ -267,7 +267,7 @@ function GroupCard({
             disabled={empty}
             aria-pressed={active}
             aria-label={`${t('common.select')} ${g.name}`}
-            className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[11px] transition ${
+            className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[0.6875rem] transition ${
               active
                 ? 'border-transparent bg-neon-gradient text-white'
                 : 'border-white/25 text-transparent hover:border-white/50'
@@ -300,7 +300,7 @@ function GroupCard({
               <p className="mt-3 text-xs text-slate-500">{t('combos.noWords')}</p>
             ) : (
               <div className="mt-3">
-                <p className="mb-2 text-[11px] uppercase tracking-widest text-slate-500">
+                <p className="mb-2 text-[0.6875rem] uppercase tracking-widest text-slate-500">
                   {t('combos.wordsCount', { n: g.words.length })}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -317,7 +317,7 @@ function GroupCard({
             )}
 
             {g.preset ? (
-              <p className="mt-3 text-right text-[11px] text-slate-500">
+              <p className="mt-3 text-right text-[0.6875rem] text-slate-500">
                 {t('combos.presetGroup')}
               </p>
             ) : (
@@ -529,7 +529,7 @@ function GroupForm({
             </span>
           </label>
           <textarea
-            className="input min-h-[180px] resize-y"
+            className="input min-h-[11.25rem] resize-y"
             value={wordsText}
             onChange={(e) => setWordsText(e.target.value)}
             placeholder={t('combos.wordsPh')}

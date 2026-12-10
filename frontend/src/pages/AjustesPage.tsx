@@ -14,11 +14,14 @@ import {
   parseGroupsFile,
 } from '../lib/groupsFile'
 import { useT } from '../lib/useT'
+import { UI_SCALES, uiScaleFactor } from '../lib/uiScale'
 
 export function AjustesPage() {
   const {
     theme,
     setTheme,
+    uiScale,
+    setUiScale,
     revealStyle,
     setRevealStyle,
     soundEnabled,
@@ -157,6 +160,41 @@ export function AjustesPage() {
             desc={t('settings.lightDesc')}
           />
         </div>
+      </section>
+
+      {/* Tamaño de toda la interfaz */}
+      <section className="glass rounded-3xl p-5">
+        <h2 className="mb-1 font-bold">{t('settings.size')}</h2>
+        <p className="mb-4 text-sm text-slate-400">{t('settings.sizeHint')}</p>
+        <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={t('settings.size')}>
+          {UI_SCALES.map((s) => (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={uiScale === s}
+              aria-label={t(`settings.size.${s}`)}
+              title={t(`settings.size.${s}`)}
+              onClick={() => setUiScale(s)}
+              className={`flex h-14 items-end justify-center rounded-2xl border px-1 pb-3 transition ${
+                uiScale === s
+                  ? 'border-transparent bg-neon-gradient/10 shadow-glow'
+                  : 'border-white/10 bg-white/5 hover:bg-white/10'
+              }`}
+            >
+              {/* La "A" crece con cada paso, con un tamaño fijo para comparar. */}
+              <span
+                className={`font-extrabold leading-none ${uiScale === s ? 'gradient-text' : ''}`}
+                style={{ fontSize: `${18 * uiScaleFactor(s)}px` }}
+                aria-hidden
+              >
+                A
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-xs text-slate-400">
+          {t(`settings.size.${uiScale}`)}
+        </p>
       </section>
 
       {/* Sonido */}
@@ -419,7 +457,7 @@ function StyleCard({
       }`}
     >
       {active && (
-        <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-neon-gradient text-[10px] text-white">
+        <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-neon-gradient text-[0.625rem] text-white">
           ✓
         </span>
       )}

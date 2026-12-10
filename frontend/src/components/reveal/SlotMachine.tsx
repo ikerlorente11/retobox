@@ -4,6 +4,7 @@ import type { Challenge, User } from '../../types'
 import { Avatar } from '../Avatar'
 import { playReveal, playTick } from '../../lib/sound'
 import { useT } from '../../lib/useT'
+import { useUiScaleFactor } from '../../lib/useUiScale'
 
 interface Props {
   challenge: Challenge
@@ -13,7 +14,7 @@ interface Props {
   onSettled: () => void
 }
 
-const ROW_H = 88 // px por fila
+const BASE_ROW_H = 88 // px por fila (con factor 1: tamaño Grande)
 const SPINS = 6 // vueltas completas antes de parar
 
 // Construye la cinta del rodillo: muchas filas señuelo y el ganador al final
@@ -36,6 +37,7 @@ export function SlotMachine({
   onSettled,
 }: Props) {
   const t = useT()
+  const ROW_H = BASE_ROW_H * useUiScaleFactor()
   const controls = useAnimationControls()
   const strip = useMemo(
     () =>

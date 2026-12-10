@@ -1,3 +1,4 @@
+import { cubeFaces, useUiScaleFactor } from '../../lib/useUiScale'
 import { motion, useAnimationControls } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import type { RevealStyle } from '../../types'
@@ -15,7 +16,7 @@ interface Props {
   onSettled: () => void
 }
 
-const ROW_H = 60 // px por fila del rodillo slot
+const BASE_ROW_H = 60 // px por fila del rodillo slot (con factor 1: tamaño Grande)
 const SPINS = 6
 const SLOT_DURATION = 2.8
 const DICE_DURATION = 2.2
@@ -34,7 +35,7 @@ function buildStrip(winner: string, words: string[]): string[] {
 export function WordReel(props: Props) {
   return (
     <div className="flex w-28 flex-col items-center gap-2 sm:w-32">
-      <p className="max-w-full truncate text-center text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+      <p className="max-w-full truncate text-center text-[0.6875rem] font-semibold uppercase tracking-widest text-slate-400">
         {props.label}
       </p>
       {props.style === 'slot' ? <SlotReel {...props} /> : <DiceReel {...props} />}
@@ -43,6 +44,7 @@ export function WordReel(props: Props) {
 }
 
 function SlotReel({ winner, words, delay = 0, onSettled }: Props) {
+  const ROW_H = BASE_ROW_H * useUiScaleFactor()
   const controls = useAnimationControls()
   const strip = useMemo(() => buildStrip(winner, words), [winner, words])
 
@@ -82,23 +84,17 @@ function SlotReel({ winner, words, delay = 0, onSettled }: Props) {
   )
 }
 
-const SIZE = 66 // lado del cubo
-const HALF = SIZE / 2
+const BASE_SIZE = 66 // lado del cubo (con factor 1: tamaño Grande)
 // Caja fija que contiene al dado. Es mayor que el cubo para que, al girar (sus
 // esquinas sobresalen ~√2), nunca cambie el tamaño ni asome del recuadro; con
 // overflow-hidden el giro no altera el área de scroll del contenedor.
-const DICE_BOX = 104
-
-const faceTransforms = [
-  `rotateY(0deg) translateZ(${HALF}px)`,
-  `rotateY(180deg) translateZ(${HALF}px)`,
-  `rotateY(90deg) translateZ(${HALF}px)`,
-  `rotateY(-90deg) translateZ(${HALF}px)`,
-  `rotateX(90deg) translateZ(${HALF}px)`,
-  `rotateX(-90deg) translateZ(${HALF}px)`,
-]
+const BASE_DICE_BOX = 104
 
 function DiceReel({ winner, words, delay = 0, onSettled }: Props) {
+  const k = useUiScaleFactor()
+  const SIZE = BASE_SIZE * k
+  const DICE_BOX = BASE_DICE_BOX * k
+  const faceTransforms = cubeFaces(SIZE)
   const [faces] = useState(() => {
     const pick = () =>
       words.length ? words[Math.floor(Math.random() * words.length)] : winner

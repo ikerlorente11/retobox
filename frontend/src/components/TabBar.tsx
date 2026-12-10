@@ -59,7 +59,7 @@ export function TabBar({ active, onChange }: Props) {
                 className={`h-5 w-5 ${isActive ? 'text-white' : 'text-slate-400'}`}
               />
               <span
-                className={`text-[11px] font-semibold ${
+                className={`text-[0.6875rem] font-semibold ${
                   isActive ? 'text-white' : 'text-slate-400'
                 }`}
               >

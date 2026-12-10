@@ -4,6 +4,7 @@ import type { User } from '../../types'
 import { Avatar } from '../Avatar'
 import { playReveal, playTick } from '../../lib/sound'
 import { useT } from '../../lib/useT'
+import { useUiScaleFactor } from '../../lib/useUiScale'
 
 interface Props {
   // Personas que pueden tocar de compañero (todos menos los asignados al reto).
@@ -11,7 +12,7 @@ interface Props {
   soundEnabled: boolean
 }
 
-const ROW_H = 56 // px por fila del rodillo de compañeros
+const BASE_ROW_H = 56 // px por fila del rodillo de compañeros
 const SPINS = 5 // vueltas antes de parar (más corto que la tragaperras del reto)
 
 // Cinta del rodillo: filas señuelo al azar y el ganador al final (posición visible).
@@ -29,6 +30,7 @@ function buildStrip(winner: User, pool: User[]): User[] {
 // El reto ya está asignado a alguien; esto elige con quién lo hace.
 export function PartnerRoll({ candidates, soundEnabled }: Props) {
   const t = useT()
+  const ROW_H = BASE_ROW_H * useUiScaleFactor()
   const controls = useAnimationControls()
   const [phase, setPhase] = useState<'idle' | 'rolling' | 'done'>('idle')
   const [strip, setStrip] = useState<User[]>([])

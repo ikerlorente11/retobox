@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { api, ApiError, setUnauthorizedHandler } from './api'
 import { rotateGuestKey } from './lib/guest'
 import { takeShareToken } from './lib/shareLink'
+import { UI_SCALE_KEY, applyUiScale, loadUiScale, type UiScale } from './lib/uiScale'
 import { LANG_KEY, loadLang, translate } from './lib/i18n'
 import type {
   Account,
@@ -50,8 +51,10 @@ function applyTheme(theme: Theme) {
   el.style.colorScheme = theme === 'light' ? 'light' : 'dark'
 }
 
-// Aplica el tema guardado nada más cargar (antes del primer render -> sin parpadeo).
+// Aplica el tema y el tamaño guardados nada más cargar (antes del primer render
+// -> sin parpadeo).
 applyTheme(loadTheme())
+applyUiScale(loadUiScale())
 // Refleja el idioma en <html lang> para accesibilidad/SEO.
 document.documentElement.lang = loadLang()
 
@@ -124,6 +127,7 @@ interface AppState {
   soundEnabled: boolean
   theme: Theme
   lang: Lang
+  uiScale: UiScale
 
   // estado general
   loading: boolean
@@ -174,6 +178,7 @@ interface AppState {
   setSoundEnabled: (on: boolean) => void
   setTheme: (theme: Theme) => void
   setLang: (lang: Lang) => void
+  setUiScale: (scale: UiScale) => void
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -203,6 +208,7 @@ export const useStore = create<AppState>((set, get) => ({
   soundEnabled: loadSound(),
   theme: loadTheme(),
   lang: loadLang(),
+  uiScale: loadUiScale(),
 
   loading: true,
   loadError: null,
@@ -558,6 +564,12 @@ export const useStore = create<AppState>((set, get) => ({
     localStorage.setItem(LANG_KEY, lang)
     document.documentElement.lang = lang
     set({ lang })
+  },
+
+  setUiScale: (uiScale) => {
+    localStorage.setItem(UI_SCALE_KEY, uiScale)
+    applyUiScale(uiScale)
+    set({ uiScale })
   },
 }))
 

@@ -67,8 +67,8 @@ export function RetosPage() {
 
   return (
     <div className="flex flex-col gap-4 pb-4">
-      <header className="flex items-center justify-between">
-        <div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-extrabold">{t('retos.title')}</h1>
           <p className="text-sm text-slate-400">
             {t('retos.subtitle', { count: challenges.length, used })}
@@ -194,8 +194,8 @@ export function RetosPage() {
   )
 }
 
-// Altura (px) que ocupa la previsualización colapsada (~2 líneas de text-sm).
-const COLLAPSED_DESC_H = 40
+// Líneas de descripción que se ven con la tarjeta plegada.
+const COLLAPSED_LINES = 2
 
 function ChallengeCard({
   c,
@@ -214,17 +214,30 @@ function ChallengeCard({
 }) {
   const t = useT()
   const descRef = useRef<HTMLParagraphElement>(null)
-  const [fullH, setFullH] = useState<number | null>(null)
+  // Altura completa del texto y de una línea, medidas en px. Se vuelven a
+  // medir si cambia el tamaño del texto (Ajustes → Tamaño, escalado del móvil)
+  // o el ancho de la tarjeta, para plegar siempre justo entre dos líneas.
+  const [size, setSize] = useState<{ full: number; line: number } | null>(null)
 
-  // Medimos la altura real del texto antes de pintar para animar de forma
-  // controlada (de la altura colapsada a la completa) sin saltos ni rebotes.
   useLayoutEffect(() => {
-    if (descRef.current) setFullH(descRef.current.scrollHeight)
+    const el = descRef.current
+    if (!el) return
+    const measure = () =>
+      setSize({
+        full: el.scrollHeight,
+        line: parseFloat(getComputedStyle(el).lineHeight) || 20,
+      })
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [c.description])
 
-  // Solo es desplegable si el texto no cabe ya en la vista colapsada.
-  const expandable = fullH != null && fullH > COLLAPSED_DESC_H + 1
-  const collapsedH = fullH != null ? Math.min(fullH, COLLAPSED_DESC_H) : COLLAPSED_DESC_H
+  const collapsedMax = size ? size.line * COLLAPSED_LINES : null
+  // Solo es desplegable si el texto no cabe ya en la vista plegada.
+  const expandable = size != null && collapsedMax != null && size.full > collapsedMax + 1
+  const collapsedH = size && collapsedMax != null ? Math.min(size.full, collapsedMax) : undefined
+  const faded = expandable && !expanded
 
   return (
     <motion.li
@@ -237,80 +250,81 @@ function ChallengeCard({
       } ${expandable ? 'cursor-pointer hover:bg-white/[0.07]' : ''}`}
       aria-expanded={expandable ? expanded : undefined}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="truncate font-bold">{c.title}</h3>
-            {c.repeatable && (
-              <span className="shrink-0 rounded-full bg-neon-purple/20 px-2 py-0.5 text-[10px] font-semibold text-neon-purple">
-                🔁 {t('retos.repeatable')}
-              </span>
-            )}
-            {c.is_used && !c.repeatable && (
-              <span className="shrink-0 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
-                {t('retos.used')}
-              </span>
-            )}
-          </div>
-          {c.description && (
-            <motion.div
-              initial={false}
-              animate={{ height: expanded ? (fullH ?? 'auto') : collapsedH }}
-              transition={{ duration: 0.28, ease: 'easeInOut' }}
-              className="mt-1 overflow-hidden"
-            >
-              <p
-                ref={descRef}
-                className="whitespace-pre-wrap text-sm leading-5 text-slate-400"
-              >
-                {c.description}
-              </p>
-            </motion.div>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-full bg-neon-purple/20 px-3 py-1 text-xs font-bold text-neon-purple">
-            👥 {c.required_users}
-            {c.involved_users != null && (
-              <span className="text-neon-purple/70"> / {c.involved_users}</span>
-            )}
-          </span>
-          {expandable && (
-            <motion.span
-              animate={{ rotate: expanded ? 180 : 0 }}
-              className="text-slate-400"
-              aria-hidden
-            >
-              <ChevronDown className="h-4 w-4" />
-            </motion.span>
-          )}
-        </div>
+      {/* El título ocupa todo el ancho y salta de línea si hace falta. */}
+      <div className="flex items-start gap-2">
+        <h3 className="min-w-0 flex-1 break-words font-bold leading-snug">{c.title}</h3>
+        {expandable && (
+          <motion.span
+            animate={{ rotate: expanded ? 180 : 0 }}
+            className="mt-0.5 shrink-0 text-slate-400"
+            aria-hidden
+          >
+            <ChevronDown className="h-4 w-4" />
+          </motion.span>
+        )}
       </div>
 
-      {!readOnly && (
-        <div className="mt-3 flex justify-end gap-2">
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              onEdit()
-            }}
-            className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-slate-300 hover:bg-white/10"
-            aria-label={`${t('common.edit')} ${c.title}`}
+      {c.description && (
+        <motion.div
+          initial={false}
+          animate={{ height: expanded ? (size?.full ?? 'auto') : (collapsedH ?? 'auto') }}
+          transition={{ duration: 0.28, ease: 'easeInOut' }}
+          className={`mt-1 overflow-hidden ${
+            faded ? '[mask-image:linear-gradient(to_bottom,black_55%,transparent)]' : ''
+          }`}
+        >
+          <p
+            ref={descRef}
+            className="whitespace-pre-wrap break-words text-sm leading-5 text-slate-400"
           >
-            <EditIcon className="h-4 w-4" />
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              onDelete()
-            }}
-            className="grid h-9 w-9 place-items-center rounded-xl bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
-            aria-label={`${t('common.delete')} ${c.title}`}
-          >
-            <TrashIcon className="h-4 w-4" />
-          </button>
-        </div>
+            {c.description}
+          </p>
+        </motion.div>
       )}
+
+      {/* Etiquetas y, si puedes editar, los botones, en la misma fila. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-neon-purple/20 px-3 py-1 text-xs font-bold text-neon-purple">
+          👥 {c.required_users}
+          {c.involved_users != null && (
+            <span className="text-neon-purple/70"> / {c.involved_users}</span>
+          )}
+        </span>
+        {c.repeatable && (
+          <span className="rounded-full bg-neon-purple/20 px-2.5 py-1 text-[0.6875rem] font-semibold text-neon-purple">
+            🔁 {t('retos.repeatable')}
+          </span>
+        )}
+        {c.is_used && !c.repeatable && (
+          <span className="rounded-full bg-rose-500/20 px-2.5 py-1 text-[0.6875rem] font-semibold text-rose-200">
+            {t('retos.used')}
+          </span>
+        )}
+        {!readOnly && (
+          <div className="ml-auto flex gap-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onEdit()
+              }}
+              className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-slate-300 hover:bg-white/10"
+              aria-label={`${t('common.edit')} ${c.title}`}
+            >
+              <EditIcon className="h-4 w-4" />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onDelete()
+              }}
+              className="grid h-9 w-9 place-items-center rounded-xl bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+              aria-label={`${t('common.delete')} ${c.title}`}
+            >
+              <TrashIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
     </motion.li>
   )
 }
@@ -387,7 +401,7 @@ function CollectionSelector() {
         <span className="flex min-w-0 items-center gap-2">
           <CollectionIcon className="h-5 w-5 shrink-0 text-neon-purple" />
           <span className="min-w-0">
-            <span className="block text-[10px] uppercase tracking-widest text-slate-500">
+            <span className="block text-[0.625rem] uppercase tracking-widest text-slate-500">
               {t('col.label')}
             </span>
             <span className="block truncate font-semibold">
@@ -409,7 +423,7 @@ function CollectionSelector() {
             className="glass-strong absolute z-30 mt-2 w-full rounded-2xl p-2 shadow-glow"
           >
             <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-              <li className="px-3 pt-1 text-[10px] uppercase tracking-widest text-slate-500">
+              <li className="px-3 pt-1 text-[0.625rem] uppercase tracking-widest text-slate-500">
                 {t('col.public')}
               </li>
               {presets.map((c) => (
@@ -418,7 +432,7 @@ function CollectionSelector() {
                 </li>
               ))}
               {account && (
-                <li className="px-3 pt-2 text-[10px] uppercase tracking-widest text-slate-500">
+                <li className="px-3 pt-2 text-[0.625rem] uppercase tracking-widest text-slate-500">
                   {t('col.mine')}
                 </li>
               )}
@@ -442,7 +456,7 @@ function CollectionSelector() {
                 </li>
               ))}
               {shared.length > 0 && (
-                <li className="px-3 pt-2 text-[10px] uppercase tracking-widest text-slate-500">
+                <li className="px-3 pt-2 text-[0.625rem] uppercase tracking-widest text-slate-500">
                   {t('col.shared')}
                 </li>
               )}
@@ -700,7 +714,7 @@ function ChallengeForm({
             {t('retos.form.description')}
           </label>
           <textarea
-            className="input min-h-[180px] resize-y"
+            className="input min-h-[11.25rem] resize-y"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t('retos.form.descriptionPh')}

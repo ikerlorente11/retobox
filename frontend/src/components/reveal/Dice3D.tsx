@@ -4,6 +4,7 @@ import type { Challenge, User } from '../../types'
 import { Avatar } from '../Avatar'
 import { playReveal } from '../../lib/sound'
 import { useT } from '../../lib/useT'
+import { cubeFaces, useUiScaleFactor } from '../../lib/useUiScale'
 
 interface Props {
   challenge: Challenge
@@ -13,8 +14,7 @@ interface Props {
   onSettled: () => void
 }
 
-const SIZE = 150 // px del cubo
-const HALF = SIZE / 2
+const BASE_SIZE = 150 // px del cubo (con factor 1: tamaño Grande)
 
 // Caras: front muestra el reto al aterrizar; resto, señuelos decorativos.
 function faceTitles(winner: string, decoys: string[]): string[] {
@@ -24,15 +24,6 @@ function faceTitles(winner: string, decoys: string[]): string[] {
   return [winner, pick(), pick(), pick(), pick(), pick()]
 }
 
-const faceTransforms = [
-  `rotateY(0deg) translateZ(${HALF}px)`, // front
-  `rotateY(180deg) translateZ(${HALF}px)`, // back
-  `rotateY(90deg) translateZ(${HALF}px)`, // right
-  `rotateY(-90deg) translateZ(${HALF}px)`, // left
-  `rotateX(90deg) translateZ(${HALF}px)`, // top
-  `rotateX(-90deg) translateZ(${HALF}px)`, // bottom
-]
-
 export function Dice3D({
   challenge,
   assignedUsers,
@@ -41,6 +32,8 @@ export function Dice3D({
   onSettled,
 }: Props) {
   const t = useT()
+  const SIZE = BASE_SIZE * useUiScaleFactor()
+  const faceTransforms = cubeFaces(SIZE)
   const [titles] = useState(() => faceTitles(challenge.title, decoyTitles))
   const [landed, setLanded] = useState(false)
 
