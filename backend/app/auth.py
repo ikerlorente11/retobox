@@ -303,7 +303,8 @@ def require_account(owner: Owner | None = Depends(resolve_owner)) -> Owner:
 def merge_guest_into_account(
     conn: sqlite3.Connection, guest_key: str | None, account_id: int
 ) -> None:
-    """Move a guest's players, word groups and draw state to the account.
+    """Move a guest's players, word groups, draw state and the collections
+    shared with them (by link) to the account.
 
     Draw counts that exist on both sides keep the larger value. Caller holds
     ``_lock``; commit is left to the caller.
@@ -325,3 +326,17 @@ def merge_guest_into_account(
         (target, guest_key),
     )
     conn.execute("DELETE FROM draw_state WHERE owner_key = ?", (guest_key,))
+    # Colecciones compartidas con el invitado (por enlace): pasan a la cuenta,
+    # salvo las suyas propias. Si ya tenía acceso, se queda el mejor permiso.
+    conn.execute(
+        "INSERT INTO collection_members (collection_id, owner_key, role, via_link, created_at) "
+        "SELECT m.collection_id, ?, m.role, m.via_link, m.created_at "
+        "FROM collection_members m JOIN collections k ON k.id = m.collection_id "
+        "WHERE m.owner_key = ? AND k.owner_id != ? "
+        "ON CONFLICT(collection_id, owner_key) DO UPDATE SET "
+        "role = CASE WHEN 'editor' IN (collection_members.role, excluded.role) "
+        "THEN 'editor' ELSE 'viewer' END, "
+        "via_link = MIN(collection_members.via_link, excluded.via_link)",
+        (target, guest_key, account_id),
+    )
+    conn.execute("DELETE FROM collection_members WHERE owner_key = ?", (guest_key,))

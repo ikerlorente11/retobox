@@ -33,6 +33,8 @@ def _clean_db():
     conn = get_connection()
     with _lock:
         for table in (
+            "collection_members",
+            "collection_links",
             "draw_state",
             "challenges",
             "users",

@@ -94,3 +94,26 @@ export const ImportIcon = (p: P) => (
     <path d="M5 19h14" />
   </svg>
 )
+
+export const ShareIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" {...p}>
+    <circle cx="18" cy="5" r="2.6" />
+    <circle cx="6" cy="12" r="2.6" />
+    <circle cx="18" cy="19" r="2.6" />
+    <path d="m8.3 10.7 7.4-4.4M8.3 13.3l7.4 4.4" />
+  </svg>
+)
+
+export const CopyIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2.5" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+  </svg>
+)
+
+export const LeaveIcon = (p: P) => (
+  <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" {...p}>
+    <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+    <path d="M10 16l-4-4 4-4M6 12h10" />
+  </svg>
+)

@@ -2,10 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { Modal } from '../components/Modal'
+import { ShareModal } from '../components/ShareModal'
 import {
   CollectionIcon,
+  CopyIcon,
   EditIcon,
+  LeaveIcon,
   PlusIcon,
+  ShareIcon,
   TrashIcon,
 } from '../components/icons'
 import { useT } from '../lib/useT'
@@ -21,11 +25,16 @@ export function RetosPage() {
     addChallenge,
     editChallenge,
     removeChallenge,
+    copyCollection,
   } = useStore()
   const t = useT()
-  // Las colecciones públicas (presets) son de solo lectura para todos.
-  const readOnly =
-    collections.find((c) => c.id === activeCollectionId)?.preset ?? true
+  const active = collections.find((c) => c.id === activeCollectionId) ?? null
+  const access = active?.access ?? 'preset'
+  // Las públicas son de solo lectura para todos; las compartidas contigo, salvo
+  // que te hayan dejado editar.
+  const readOnly = access === 'preset' || access === 'viewer'
+  const [sharing, setSharing] = useState<Collection | null>(null)
+  const [copying, setCopying] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Challenge | null>(null)
   const [confirmDel, setConfirmDel] = useState<Challenge | null>(null)
@@ -46,6 +55,16 @@ export function RetosPage() {
 
   const used = challenges.filter((c) => c.is_used).length
 
+  async function makeCopy() {
+    if (!active) return
+    setCopying(true)
+    try {
+      await copyCollection(active.id)
+    } finally {
+      setCopying(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 pb-4">
       <header className="flex items-center justify-between">
@@ -55,17 +74,29 @@ export function RetosPage() {
             {t('retos.subtitle', { count: challenges.length, used })}
           </p>
         </div>
-        {!readOnly && (
-          <button onClick={openNew} className="btn-primary !px-4">
-            <PlusIcon className="h-5 w-5" />
-            {t('common.add')}
-          </button>
-        )}
+        <div className="flex gap-2">
+          {access === 'owner' && (
+            <button
+              onClick={() => setSharing(active)}
+              className="btn-ghost !px-4"
+              aria-label={t('share.button')}
+            >
+              <ShareIcon className="h-5 w-5" />
+              <span className="hidden sm:inline">{t('share.button')}</span>
+            </button>
+          )}
+          {!readOnly && (
+            <button onClick={openNew} className="btn-primary !px-4">
+              <PlusIcon className="h-5 w-5" />
+              {t('common.add')}
+            </button>
+          )}
+        </div>
       </header>
 
       <CollectionSelector />
 
-      {readOnly && (
+      {access === 'preset' && (
         <p className="text-center text-xs text-slate-500">
           {t('col.readOnly')}
           {!account && (
@@ -78,6 +109,25 @@ export function RetosPage() {
           )}
         </p>
       )}
+      {(access === 'viewer' || access === 'editor') && (
+        <p className="text-center text-xs text-slate-500">
+          {t(access === 'viewer' ? 'col.viewerReadOnly' : 'col.editorHint', {
+            name: active?.owner_name ?? '',
+          })}
+        </p>
+      )}
+      {account && access !== 'owner' && active && (
+        <button
+          onClick={() => void makeCopy()}
+          disabled={copying}
+          className="mx-auto flex items-center gap-1.5 text-xs font-semibold text-neon-purple disabled:opacity-50"
+        >
+          <CopyIcon className="h-3.5 w-3.5" />
+          {copying ? t('col.copying') : t('col.copy')}
+        </button>
+      )}
+
+      <ShareModal collection={sharing} onClose={() => setSharing(null)} />
 
       {challenges.length === 0 && (
         <div className="glass mt-6 rounded-3xl p-8 text-center text-slate-400">
@@ -273,11 +323,13 @@ function CollectionSelector() {
     addCollection,
     editCollection,
     removeCollection,
+    leaveCollection,
     account,
     openAuth,
   } = useStore()
   const t = useT()
   const [open, setOpen] = useState(false)
+  const [confirmLeave, setConfirmLeave] = useState<Collection | null>(null)
   const [form, setForm] = useState<
     null | { mode: 'new' | 'rename'; id?: number; name: string }
   >(null)
@@ -286,8 +338,11 @@ function CollectionSelector() {
   const ref = useRef<HTMLDivElement>(null)
 
   const active = collections.find((c) => c.id === activeCollectionId) ?? null
-  const presets = collections.filter((c) => c.preset)
-  const mine = collections.filter((c) => !c.preset)
+  const presets = collections.filter((c) => c.access === 'preset')
+  const mine = collections.filter((c) => c.access === 'owner')
+  const shared = collections.filter(
+    (c) => c.access === 'viewer' || c.access === 'editor',
+  )
 
   function openNewCollection() {
     setOpen(false)
@@ -386,6 +441,24 @@ function CollectionSelector() {
                   </button>
                 </li>
               ))}
+              {shared.length > 0 && (
+                <li className="px-3 pt-2 text-[10px] uppercase tracking-widest text-slate-500">
+                  {t('col.shared')}
+                </li>
+              )}
+              {shared.map((c) => (
+                <li key={c.id} className="flex items-center gap-1">
+                  <CollectionItem c={c} onSelect={() => setOpen(false)} />
+                  <button
+                    onClick={() => setConfirmLeave(c)}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10"
+                    aria-label={`${t('col.leave')}: ${c.name}`}
+                    title={t('col.leave')}
+                  >
+                    <LeaveIcon className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
             </ul>
             <button
               onClick={openNewCollection}
@@ -433,6 +506,31 @@ function CollectionSelector() {
         </form>
       </Modal>
 
+      {/* Quitar de mi lista una colección compartida */}
+      <Modal
+        open={!!confirmLeave}
+        onClose={() => setConfirmLeave(null)}
+        title={t('col.leave')}
+      >
+        <p className="text-sm text-slate-300">
+          {t('col.leaveConfirm', { name: confirmLeave?.name ?? '' })}
+        </p>
+        <div className="mt-5 flex gap-3">
+          <button onClick={() => setConfirmLeave(null)} className="btn-ghost flex-1">
+            {t('common.cancel')}
+          </button>
+          <button
+            onClick={async () => {
+              if (confirmLeave) await leaveCollection(confirmLeave.id)
+              setConfirmLeave(null)
+            }}
+            className="btn-danger flex-1"
+          >
+            {t('col.leave')}
+          </button>
+        </div>
+      </Modal>
+
       {/* Confirmar borrado de colección */}
       <Modal
         open={!!confirmDel}
@@ -466,6 +564,7 @@ function CollectionSelector() {
 // Entrada del desplegable: selecciona la colección como activa.
 function CollectionItem({ c, onSelect }: { c: Collection; onSelect: () => void }) {
   const { activeCollectionId, setActiveCollection } = useStore()
+  const t = useT()
   return (
     <button
       onClick={() => {
@@ -479,6 +578,11 @@ function CollectionItem({ c, onSelect }: { c: Collection; onSelect: () => void }
       }`}
     >
       {c.name}
+      {(c.access === 'viewer' || c.access === 'editor') && c.owner_name && (
+        <span className="ml-1.5 text-xs font-normal opacity-70">
+          {t('col.by', { name: c.owner_name })}
+        </span>
+      )}
     </button>
   )
 }

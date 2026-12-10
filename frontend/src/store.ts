@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { api, ApiError, setUnauthorizedHandler } from './api'
 import { rotateGuestKey } from './lib/guest'
+import { takeShareToken } from './lib/shareLink'
 import { LANG_KEY, loadLang, translate } from './lib/i18n'
 import type {
   Account,
@@ -103,6 +104,8 @@ interface AppState {
   // colecciones (agrupan los retos; la activa filtra Retos y el Sorteo)
   collections: Collection[]
   activeCollectionId: number | null
+  // resultado de abrir un enlace de colección compartida (se muestra un aviso)
+  sharedLink: { collection: Collection } | { error: string } | null
 
   // mezclador (grupos de palabras)
   wordGroups: WordGroup[]
@@ -149,6 +152,9 @@ interface AppState {
   addCollection: (input: CollectionInput) => Promise<void>
   editCollection: (id: number, input: CollectionInput) => Promise<void>
   removeCollection: (id: number) => Promise<void>
+  leaveCollection: (id: number) => Promise<void>
+  copyCollection: (id: number) => Promise<void>
+  clearSharedLink: () => void
 
   addChallenge: (input: ChallengeInput) => Promise<void>
   editChallenge: (id: number, input: ChallengeUpdate) => Promise<void>
@@ -181,6 +187,7 @@ export const useStore = create<AppState>((set, get) => ({
 
   collections: [],
   activeCollectionId: null,
+  sharedLink: null,
 
   wordGroups: [],
   selectedGroupIds: [],
@@ -201,6 +208,9 @@ export const useStore = create<AppState>((set, get) => ({
   loadError: null,
 
   bootstrap: async () => {
+    // Se lee antes de esperar a nada: si bootstrap se llama dos veces seguidas,
+    // solo la primera procesa el enlace.
+    const shareToken = takeShareToken()
     set({ loading: true, loadError: null })
     try {
       const [config, account] = await Promise.all([
@@ -208,6 +218,20 @@ export const useStore = create<AppState>((set, get) => ({
         api.me().catch(() => null),
       ])
       set({ googleClientId: config.google_client_id, account })
+      if (shareToken) {
+        // Unirse a la colección del enlace y dejarla como activa.
+        try {
+          const collection = await api.joinShared(shareToken)
+          localStorage.setItem(COLLECTION_KEY, String(collection.id))
+          set({ sharedLink: { collection } })
+        } catch (e) {
+          set({
+            sharedLink: {
+              error: e instanceof Error ? e.message : translate(get().lang, 'link.error'),
+            },
+          })
+        }
+      }
       await loadData()
       set({ loading: false })
     } catch (e) {
@@ -379,6 +403,25 @@ export const useStore = create<AppState>((set, get) => ({
       if (first) await get().setActiveCollection(first.id)
     }
   },
+
+  leaveCollection: async (id) => {
+    await api.leaveCollection(id)
+    const wasActive = get().activeCollectionId === id
+    set((s) => ({ collections: s.collections.filter((c) => c.id !== id) }))
+    if (wasActive) {
+      const first = get().collections[0]
+      if (first) await get().setActiveCollection(first.id)
+    }
+  },
+
+  copyCollection: async (id) => {
+    const col = await api.copyCollection(id)
+    set((s) => ({ collections: [...s.collections, col] }))
+    // La copia es tuya y pasa a ser la activa, lista para editarla.
+    await get().setActiveCollection(col.id)
+  },
+
+  clearSharedLink: () => set({ sharedLink: null }),
 
   addChallenge: async (input) => {
     const collectionId = get().activeCollectionId ?? undefined

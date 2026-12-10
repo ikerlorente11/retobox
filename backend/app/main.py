@@ -7,7 +7,9 @@ Access model
 ------------
 * Public preset collections are readable by everyone.
 * Creating / editing collections and challenges requires a logged-in account
-  (``require_account``) and ownership of the collection.
+  (``require_account``) and ownership of the collection, or, for challenges,
+  being an ``editor`` of a collection shared with you (see app/access.py and
+  app/routes_sharing.py).
 * Players, word groups, draw, reset and stats are scoped to the caller's
   ``owner_key`` (``require_owner``): an account or an anonymous guest.
 """
@@ -21,11 +23,19 @@ from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 
+from app.access import (
+    collection_out,
+    editable_challenge,
+    editable_collection,
+    list_visible_collections,
+    owned_collection,
+    visible_collection,
+    visible_collection_filter,
+)
 from app.auth import Owner, require_account, require_owner, resolve_owner
 from app.database import (
     _lock,
     challenge_row_to_dict,
-    collection_row_to_dict,
     get_connection,
     init_db,
     user_row_to_dict,
@@ -53,6 +63,7 @@ from app.models import (
     WordGroupUpdate,
 )
 from app.routes_auth import router as auth_router
+from app.routes_sharing import router as sharing_router
 from app.seed import seed_presets
 
 # Pleasant palette assigned to users who do not provide a color. Rotated by
@@ -108,6 +119,7 @@ if CORS_ORIGINS:
     )
 
 app.include_router(auth_router)
+app.include_router(sharing_router)
 
 
 def _now() -> str:
@@ -115,35 +127,8 @@ def _now() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Collection access helpers (caller holds ``_lock``)
+# Collection helpers (caller holds ``_lock``); access rules live in app.access
 # ---------------------------------------------------------------------------
-
-def _visible_collection(
-    conn: sqlite3.Connection, collection_id: int, owner: Owner | None
-) -> sqlite3.Row:
-    """A collection the caller may read: a preset or one of their own."""
-    row = conn.execute(
-        "SELECT * FROM collections WHERE id = ?", (collection_id,)
-    ).fetchone()
-    if row is None or (
-        row["owner_id"] is not None
-        and (owner is None or row["owner_id"] != owner.account_id)
-    ):
-        raise HTTPException(status_code=404, detail="Colección no encontrada.")
-    return row
-
-
-def _owned_collection(
-    conn: sqlite3.Connection, collection_id: int, owner: Owner
-) -> sqlite3.Row:
-    """A collection the caller may modify (must be theirs; presets are read-only)."""
-    row = _visible_collection(conn, collection_id, owner)
-    if row["owner_id"] is None:
-        raise HTTPException(
-            status_code=403, detail="Las colecciones públicas no se pueden modificar."
-        )
-    return row
-
 
 def _default_collection_id(conn: sqlite3.Connection, owner: Owner) -> int:
     """The account's first collection (created at registration)."""
@@ -154,26 +139,6 @@ def _default_collection_id(conn: sqlite3.Connection, owner: Owner) -> int:
     if row is None:
         raise HTTPException(status_code=404, detail="Colección no encontrada.")
     return row["id"]
-
-
-def _owned_challenge(
-    conn: sqlite3.Connection, challenge_id: int, owner: Owner
-) -> sqlite3.Row:
-    row = conn.execute(
-        "SELECT c.* FROM challenges c JOIN collections k ON k.id = c.collection_id "
-        "WHERE c.id = ? AND k.owner_id = ?",
-        (challenge_id, owner.account_id),
-    ).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Reto no encontrado.")
-    return row
-
-
-def _visible_collection_filter(owner: Owner | None) -> tuple[str, list]:
-    """SQL clause selecting collections the caller can read."""
-    if owner is None or owner.account_id is None:
-        return "owner_id IS NULL", []
-    return "(owner_id IS NULL OR owner_id = ?)", [owner.account_id]
 
 
 # Selección de retos con el draw_count del dueño actual (0 si nunca le salió).
@@ -199,13 +164,8 @@ def health() -> Health:
 @app.get("/api/collections", response_model=list[Collection])
 def list_collections(owner: Owner | None = Depends(resolve_owner)) -> list[Collection]:
     conn = get_connection()
-    clause, params = _visible_collection_filter(owner)
     with _lock:
-        rows = conn.execute(
-            f"SELECT * FROM collections WHERE {clause} ORDER BY owner_id IS NOT NULL, id ASC",
-            params,
-        ).fetchall()
-    return [Collection(**collection_row_to_dict(r)) for r in rows]
+        return list_visible_collections(conn, owner)
 
 
 @app.post("/api/collections", response_model=Collection, status_code=201)
@@ -219,10 +179,7 @@ def create_collection(
             (payload.name, owner.account_id, _now()),
         )
         conn.commit()
-        row = conn.execute(
-            "SELECT * FROM collections WHERE id = ?", (cur.lastrowid,)
-        ).fetchone()
-    return Collection(**collection_row_to_dict(row))
+        return collection_out(conn, cur.lastrowid, owner)
 
 
 @app.put("/api/collections/{collection_id}", response_model=Collection)
@@ -233,17 +190,14 @@ def update_collection(
 ) -> Collection:
     conn = get_connection()
     with _lock:
-        row = _owned_collection(conn, collection_id, owner)
+        owned_collection(conn, collection_id, owner)
         if payload.name is not None:
             conn.execute(
                 "UPDATE collections SET name = ? WHERE id = ?",
                 (payload.name, collection_id),
             )
             conn.commit()
-            row = conn.execute(
-                "SELECT * FROM collections WHERE id = ?", (collection_id,)
-            ).fetchone()
-    return Collection(**collection_row_to_dict(row))
+        return collection_out(conn, collection_id, owner)
 
 
 @app.delete("/api/collections/{collection_id}", status_code=204)
@@ -252,7 +206,7 @@ def delete_collection(
 ) -> Response:
     conn = get_connection()
     with _lock:
-        _owned_collection(conn, collection_id, owner)
+        owned_collection(conn, collection_id, owner)
         # Los retos (y su draw_state) caen en cascada por la FK.
         conn.execute("DELETE FROM collections WHERE id = ?", (collection_id,))
         conn.commit()
@@ -272,13 +226,13 @@ def list_challenges(
     owner_key = owner.key if owner else ""
     with _lock:
         if collection_id is not None:
-            _visible_collection(conn, collection_id, owner)
+            visible_collection(conn, collection_id, owner)
             rows = conn.execute(
                 _CHALLENGE_WITH_STATE + "WHERE c.collection_id = ? ORDER BY c.id ASC",
                 (owner_key, collection_id),
             ).fetchall()
         else:
-            clause, params = _visible_collection_filter(owner)
+            clause, params = visible_collection_filter(owner)
             rows = conn.execute(
                 _CHALLENGE_WITH_STATE
                 + f"WHERE c.collection_id IN (SELECT id FROM collections WHERE {clause}) "
@@ -317,7 +271,7 @@ def create_challenge(
         if payload.collection_id is None:
             collection_id = _default_collection_id(conn, owner)
         else:
-            collection_id = _owned_collection(conn, payload.collection_id, owner)["id"]
+            collection_id = editable_collection(conn, payload.collection_id, owner)["id"]
         new_id = _insert_challenge(conn, payload, collection_id, _now())
         conn.commit()
         row = conn.execute(
@@ -344,7 +298,7 @@ def import_challenges(
         if payload.collection_id is None:
             collection_id = _default_collection_id(conn, owner)
         else:
-            collection_id = _owned_collection(conn, payload.collection_id, owner)["id"]
+            collection_id = editable_collection(conn, payload.collection_id, owner)["id"]
 
         # Títulos ya presentes en esa colección (normalizados) para descartar dups.
         seen = {
@@ -374,7 +328,7 @@ def update_challenge(
 ) -> Challenge:
     conn = get_connection()
     with _lock:
-        row = _owned_challenge(conn, challenge_id, owner)
+        row = editable_challenge(conn, challenge_id, owner)
 
         # model_fields_set distingue "campo no enviado" de "campo = null", lo que
         # permite limpiar involved_users mandando explícitamente null.
@@ -434,7 +388,7 @@ def delete_challenge(
 ) -> Response:
     conn = get_connection()
     with _lock:
-        _owned_challenge(conn, challenge_id, owner)
+        editable_challenge(conn, challenge_id, owner)
         conn.execute("DELETE FROM challenges WHERE id = ?", (challenge_id,))
         conn.commit()
     return Response(status_code=204)
@@ -660,11 +614,11 @@ def draw(payload: DrawRequest, owner: Owner = Depends(require_owner)) -> DrawRes
         # Si se indica collection_id, solo se consideran retos de esa colección;
         # si no, todas las visibles para el dueño.
         if payload.collection_id is not None:
-            _visible_collection(conn, payload.collection_id, owner)
+            visible_collection(conn, payload.collection_id, owner)
             coll_clause = " AND c.collection_id = ?"
             coll_params: list = [payload.collection_id]
         else:
-            clause, coll_params = _visible_collection_filter(owner)
+            clause, coll_params = visible_collection_filter(owner)
             coll_clause = f" AND c.collection_id IN (SELECT id FROM collections WHERE {clause})"
 
         users_clause = ""
@@ -758,7 +712,7 @@ def reset(
     conn = get_connection()
     with _lock:
         if collection_id is not None:
-            _visible_collection(conn, collection_id, owner)
+            visible_collection(conn, collection_id, owner)
             cur = conn.execute(
                 "DELETE FROM draw_state WHERE owner_key = ? AND challenge_id IN "
                 "(SELECT id FROM challenges WHERE collection_id = ?)",
@@ -781,11 +735,11 @@ def stats(
     conn = get_connection()
     with _lock:
         if collection_id is not None:
-            _visible_collection(conn, collection_id, owner)
+            visible_collection(conn, collection_id, owner)
             coll_clause = " WHERE c.collection_id = ?"
             coll_params: list = [collection_id]
         else:
-            clause, coll_params = _visible_collection_filter(owner)
+            clause, coll_params = visible_collection_filter(owner)
             coll_clause = f" WHERE c.collection_id IN (SELECT id FROM collections WHERE {clause})"
         total = conn.execute(
             "SELECT COUNT(*) AS c FROM challenges c" + coll_clause, coll_params

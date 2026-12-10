@@ -212,6 +212,51 @@ const es: Dict = {
   'col.mine': 'Mías',
   'col.readOnly': 'Colección pública: puedes jugar, pero no editarla. Para crear las tuyas',
   'col.loginToCreate': 'Inicia sesión para crear colecciones',
+
+  // colecciones compartidas
+  'col.shared': 'Compartidas conmigo',
+  'col.by': 'de {name}',
+  'col.viewerReadOnly': 'Compartida por {name}: puedes jugarla, pero no editarla.',
+  'col.editorHint': 'Compartida por {name}: puedes añadir, cambiar y borrar sus retos.',
+  'col.copy': 'Hacer una copia',
+  'col.copying': 'Copiando…',
+  'col.leave': 'Quitar de mi lista',
+  'col.leaveConfirm':
+    '«{name}» dejará de aparecer en tu lista. Para volver a verla necesitarás el enlace o que te la vuelvan a compartir.',
+  'share.button': 'Compartir',
+  'share.title': 'Compartir colección',
+  'share.linkTitle': 'Enlace',
+  'share.linkHint':
+    'Quien tenga el enlace podrá jugar esta colección, tenga cuenta o no, pero no editarla. Verá tus cambios al momento.',
+  'share.linkCreate': 'Crear enlace',
+  'share.copy': 'Copiar',
+  'share.copied': '¡Copiado!',
+  'share.send': 'Enviar…',
+  'share.sendText': 'Juega a «{name}» en RetoBox',
+  'share.renew': 'Renovar',
+  'share.disable': 'Desactivar',
+  'share.renewConfirm':
+    'El enlace actual dejará de funcionar y quien entró con él perderá el acceso. ¿Crear uno nuevo?',
+  'share.disableConfirm':
+    'El enlace dejará de funcionar y quien entró con él perderá el acceso. ¿Desactivarlo?',
+  'share.guests': 'Personas sin cuenta que han entrado con el enlace: {count}',
+  'share.peopleTitle': 'Personas con cuenta',
+  'share.peopleHint':
+    'Comparte con alguien que ya tenga cuenta en RetoBox: le aparecerá en «Compartidas conmigo».',
+  'share.emailPh': 'Email de su cuenta',
+  'share.roleViewer': 'Solo jugar',
+  'share.roleEditor': 'Puede editar',
+  'share.invite': 'Invitar',
+  'share.viaLink': 'entró con el enlace',
+  'share.noPeople': 'Todavía no la has compartido con nadie.',
+  'share.remove': 'Quitar acceso a',
+  'link.joinedTitle': '¡Te han compartido una colección!',
+  'link.joined': '«{name}», de {owner}, ya está en tus colecciones y es la activa.',
+  'link.joinedGuest': 'Se guarda en este navegador. Si inicias sesión, pasará a tu cuenta.',
+  'link.play': 'Jugar',
+  'link.seeRetos': 'Ver retos',
+  'link.errorTitle': 'No se pudo abrir el enlace',
+  'link.error': 'No se pudo abrir el enlace.',
   'combos.presetGroup': 'Grupo público',
 
   // cuenta
@@ -236,6 +281,8 @@ const es: Dict = {
   'auth.googleUnavailable': 'No se pudo cargar el acceso con Google.',
   'settings.importNeedsLogin': 'Inicia sesión para importar retos a tus colecciones.',
   'settings.importPreset': 'La colección activa es pública. Elige una tuya para importar.',
+  'settings.importViewer':
+    'La colección activa está compartida contigo solo para jugar. Elige una tuya para importar.',
 
   // errores devueltos por el backend (traducidos en el cliente)
   'err.validation': 'Datos no válidos.',
@@ -254,6 +301,13 @@ const es: Dict = {
   'err.groupNotFound': 'Grupo no encontrado.',
   'err.involvedBelowRequired':
     'Las personas involucradas no pueden ser menos que las que realizan el reto.',
+  'err.linkNotFound': 'Este enlace no existe o se ha desactivado.',
+  'err.noAccount': 'No hay ninguna cuenta con ese email.',
+  'err.selfShare': 'Esa cuenta es la tuya.',
+  'err.ownerOnly': 'Solo el dueño de la colección puede hacer esto.',
+  'err.viewerReadOnly': 'Solo puedes jugar con esta colección, no editarla.',
+  'err.memberNotFound': 'Esa persona no tiene acceso a la colección.',
+  'err.notAMember': 'Esta colección no está compartida contigo.',
 }
 
 const en: Dict = {
@@ -441,6 +495,51 @@ const en: Dict = {
   'col.mine': 'Mine',
   'col.readOnly': "Public collection: you can play it, but not edit it. To create your own,",
   'col.loginToCreate': 'Sign in to create collections',
+
+  // shared collections
+  'col.shared': 'Shared with me',
+  'col.by': 'by {name}',
+  'col.viewerReadOnly': 'Shared by {name}: you can play it, but not edit it.',
+  'col.editorHint': 'Shared by {name}: you can add, change and delete its challenges.',
+  'col.copy': 'Make a copy',
+  'col.copying': 'Copying…',
+  'col.leave': 'Remove from my list',
+  'col.leaveConfirm':
+    "“{name}” will no longer appear in your list. To see it again you'll need the link or to have it shared with you again.",
+  'share.button': 'Share',
+  'share.title': 'Share collection',
+  'share.linkTitle': 'Link',
+  'share.linkHint':
+    "Anyone with the link can play this collection, with or without an account, but can't edit it. They see your changes right away.",
+  'share.linkCreate': 'Create link',
+  'share.copy': 'Copy',
+  'share.copied': 'Copied!',
+  'share.send': 'Send…',
+  'share.sendText': 'Play “{name}” on RetoBox',
+  'share.renew': 'Renew',
+  'share.disable': 'Turn off',
+  'share.renewConfirm':
+    'The current link will stop working and whoever joined with it will lose access. Create a new one?',
+  'share.disableConfirm':
+    'The link will stop working and whoever joined with it will lose access. Turn it off?',
+  'share.guests': 'People without an account who joined with the link: {count}',
+  'share.peopleTitle': 'People with an account',
+  'share.peopleHint':
+    'Share with someone who already has a RetoBox account: it will show up under “Shared with me”.',
+  'share.emailPh': 'Their account email',
+  'share.roleViewer': 'Play only',
+  'share.roleEditor': 'Can edit',
+  'share.invite': 'Invite',
+  'share.viaLink': 'joined with the link',
+  'share.noPeople': "You haven't shared it with anyone yet.",
+  'share.remove': 'Remove access for',
+  'link.joinedTitle': 'A collection was shared with you!',
+  'link.joined': '“{name}”, by {owner}, is now in your collections and is the active one.',
+  'link.joinedGuest': "It's saved in this browser. If you sign in, it moves to your account.",
+  'link.play': 'Play',
+  'link.seeRetos': 'See challenges',
+  'link.errorTitle': "Couldn't open the link",
+  'link.error': "Couldn't open the link.",
   'combos.presetGroup': 'Public group',
 
   // account
@@ -465,6 +564,8 @@ const en: Dict = {
   'auth.googleUnavailable': 'Could not load Google sign-in.',
   'settings.importNeedsLogin': 'Sign in to import challenges into your collections.',
   'settings.importPreset': 'The active collection is public. Pick one of yours to import.',
+  'settings.importViewer':
+    'The active collection is shared with you to play only. Pick one of yours to import.',
 
   'err.validation': 'Invalid data.',
   'err.noChallenges': 'No challenges left. Reset the session.',
@@ -482,6 +583,13 @@ const en: Dict = {
   'err.groupNotFound': 'Group not found.',
   'err.involvedBelowRequired':
     'Involved people cannot be fewer than the performers.',
+  'err.linkNotFound': "This link doesn't exist or has been turned off.",
+  'err.noAccount': 'There is no account with that email.',
+  'err.selfShare': "That's your own account.",
+  'err.ownerOnly': 'Only the owner of the collection can do this.',
+  'err.viewerReadOnly': 'You can only play this collection, not edit it.',
+  'err.memberNotFound': "That person doesn't have access to the collection.",
+  'err.notAMember': "This collection isn't shared with you.",
 }
 
 const dicts: Record<Lang, Dict> = { es, en }
@@ -505,6 +613,13 @@ const apiErrorMap: Record<string, string> = {
   'Grupo no encontrado.': 'err.groupNotFound',
   'Las personas involucradas no pueden ser menos que las que realizan el reto.':
     'err.involvedBelowRequired',
+  'Este enlace no existe o se ha desactivado.': 'err.linkNotFound',
+  'No hay ninguna cuenta con ese email.': 'err.noAccount',
+  'Esa cuenta es la tuya.': 'err.selfShare',
+  'Solo el dueño de la colección puede hacer esto.': 'err.ownerOnly',
+  'Solo puedes jugar con esta colección, no editarla.': 'err.viewerReadOnly',
+  'Esa persona no tiene acceso a la colección.': 'err.memberNotFound',
+  'Esta colección no está compartida contigo.': 'err.notAMember',
 }
 
 export function translateApiError(detail: string, lang?: Lang): string {

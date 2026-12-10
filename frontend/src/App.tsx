@@ -9,6 +9,7 @@ import { UsuariosPage } from './pages/UsuariosPage'
 import { CombosPage } from './pages/CombosPage'
 import { AjustesPage } from './pages/AjustesPage'
 import { AuthModal } from './components/AuthModal'
+import { SharedLinkModal } from './components/SharedLinkModal'
 
 export default function App() {
   const { bootstrap, loading, loadError } = useStore()
@@ -42,6 +43,7 @@ export default function App() {
 
       {!loading && !loadError && <TabBar active={tab} onChange={setTab} />}
       <AuthModal />
+      {!loading && !loadError && <SharedLinkModal goTo={setTab} />}
     </div>
   )
 }

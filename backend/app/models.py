@@ -30,7 +30,68 @@ class Collection(BaseModel):
     # Cuenta dueña; None = preset pública de solo lectura.
     owner_id: int | None = None
     preset: bool = False
+    # Qué puede hacer quien pide: "preset" (pública, solo jugar), "owner",
+    # "editor" (compartida: puede tocar los retos) o "viewer" (compartida: solo jugar).
+    access: str = "preset"
+    # Nombre del dueño (None en las públicas).
+    owner_name: str | None = None
     created_at: str
+
+
+class ShareLink(BaseModel):
+    token: str
+    created_at: str
+
+
+class CollectionMember(BaseModel):
+    account_id: int
+    name: str
+    # Solo de quien se invitó por email (el dueño ya lo escribió); None si entró por el enlace.
+    email: str | None = None
+    role: str  # viewer | editor
+    via_link: bool
+
+
+class Sharing(BaseModel):
+    # Enlace activo (None = desactivado), cuentas con acceso e invitados sin
+    # cuenta que entraron por el enlace (solo se cuentan).
+    link: ShareLink | None = None
+    members: list[CollectionMember] = []
+    guests: int = 0
+
+
+class SharedPreview(BaseModel):
+    # Lo que se ve de una colección al abrir su enlace, antes de unirse.
+    collection_id: int
+    name: str
+    owner_name: str
+    challenges: int
+
+
+ROLES = ("viewer", "editor")
+
+
+class MemberInvite(BaseModel):
+    email: str
+    role: str = "viewer"
+
+    @field_validator("role")
+    @classmethod
+    def valid_role(cls, v: str) -> str:
+        if v not in ROLES:
+            raise ValueError("role debe ser 'viewer' o 'editor'")
+        return v
+
+
+class MemberUpdate(BaseModel):
+    role: str
+
+    @field_validator("role")
+    @classmethod
+    def valid_role(cls, v: str) -> str:
+        if v not in ROLES:
+            raise ValueError("role debe ser 'viewer' o 'editor'")
+        return v
 
 
 class User(BaseModel):

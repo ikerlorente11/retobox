@@ -21,6 +21,10 @@ SQLite**, sin backend ni conexión. Ver [`mobile/README.md`](./mobile/README.md)
 - 🔐 **Cuentas (web):** regístrate con email y contraseña o con **Google** para crear y guardar
   tus propias colecciones. Sin cuenta puedes jugar como invitado: tus jugadores, Combos y
   progreso del sorteo son solo tuyos (por navegador) y se fusionan en tu cuenta al entrar.
+- 🤝 **Compartir colecciones (web):** con un **enlace** que cualquiera puede abrir, con o sin
+  cuenta, para jugarla en vivo (sin editarla), o con otras **cuentas por email** eligiendo
+  «Solo jugar» o «Puede editar». El dueño puede renovar o desactivar el enlace y quitar
+  accesos; quien la recibe la ve en «Compartidas conmigo» y puede hacerse una copia.
 - 🎯 Tres modos de sorteo:
   - **Sin usuarios:** saca un reto al azar.
   - **Aleatorio total:** saca un reto elegible y asigna jugadores al azar.

@@ -40,13 +40,15 @@ export function AjustesPage() {
   const t = useT()
   const activeCollection =
     collections.find((c) => c.id === activeCollectionId) ?? null
-  // Importar retos escribe en la colección activa: requiere cuenta y que no
-  // sea una colección pública.
+  // Importar retos escribe en la colección activa: requiere cuenta y poder
+  // editarla (no vale una pública ni una compartida contigo solo para jugar).
   const importRetosBlocked = !account
     ? t('settings.importNeedsLogin')
-    : activeCollection?.preset
+    : activeCollection?.access === 'preset'
       ? t('settings.importPreset')
-      : null
+      : activeCollection?.access === 'viewer'
+        ? t('settings.importViewer')
+        : null
 
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)

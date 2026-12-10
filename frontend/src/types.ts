@@ -18,7 +18,30 @@ export interface Collection {
   name: string
   owner_id: number | null // cuenta dueña; null = preset pública (solo lectura)
   preset: boolean
+  // Qué puedes hacer tú: pública (solo jugar), tuya, compartida contigo para
+  // editar sus retos o compartida contigo solo para jugar.
+  access: CollectionAccess
+  owner_name: string | null // nombre del dueño (null en las públicas)
   created_at: string
+}
+
+export type CollectionAccess = 'preset' | 'owner' | 'editor' | 'viewer'
+
+export type MemberRole = 'viewer' | 'editor'
+
+// Con quién está compartida una colección tuya
+export interface Sharing {
+  link: { token: string; created_at: string } | null // null = enlace desactivado
+  members: CollectionMember[]
+  guests: number // personas sin cuenta que entraron por el enlace
+}
+
+export interface CollectionMember {
+  account_id: number
+  name: string
+  email: string | null // solo de quien invitaste por email
+  role: MemberRole
+  via_link: boolean
 }
 
 export interface CollectionInput {

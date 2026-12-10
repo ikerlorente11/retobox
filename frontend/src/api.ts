@@ -13,7 +13,9 @@ import type {
   DrawResult,
   ImportResult,
   LoginInput,
+  MemberRole,
   RegisterInput,
+  Sharing,
   Stats,
   User,
   UserInput,
@@ -128,6 +130,37 @@ export const api = {
     }),
   deleteCollection: (id: number) =>
     request<void>(`/collections/${id}`, { method: 'DELETE' }),
+  copyCollection: (id: number) =>
+    request<Collection>(`/collections/${id}/copy`, { method: 'POST' }),
+  leaveCollection: (id: number) =>
+    request<void>(`/collections/${id}/membership`, { method: 'DELETE' }),
+
+  // Compartir (solo el dueño)
+  getSharing: (id: number) => request<Sharing>(`/collections/${id}/sharing`),
+  createShareLink: (id: number) =>
+    request<Sharing>(`/collections/${id}/link`, { method: 'POST' }),
+  deleteShareLink: (id: number) =>
+    request<Sharing>(`/collections/${id}/link`, { method: 'DELETE' }),
+  inviteMember: (id: number, email: string, role: MemberRole) =>
+    request<Sharing>(`/collections/${id}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+  updateMember: (id: number, accountId: number, role: MemberRole) =>
+    request<Sharing>(`/collections/${id}/members/${accountId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ role }),
+    }),
+  removeMember: (id: number, accountId: number) =>
+    request<Sharing>(`/collections/${id}/members/${accountId}`, {
+      method: 'DELETE',
+    }),
+
+  // Enlaces compartidos (cualquiera)
+  joinShared: (token: string) =>
+    request<Collection>(`/shared/${encodeURIComponent(token)}/join`, {
+      method: 'POST',
+    }),
 
   // Challenges
   getChallenges: (collectionId?: number) =>

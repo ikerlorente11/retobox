@@ -45,7 +45,25 @@ Qué pertenece a quién:
   dueño; los grupos con `owner_key NULL` son presets públicos de solo lectura.
 - Al hacer **login/registro** con `X-Guest-Key` presente, los datos del invitado se
   **fusionan** en la cuenta (jugadores y grupos se reasignan; el estado de sorteo conserva
-  el mayor `draw_count`).
+  el mayor `draw_count`; las colecciones compartidas con el invitado pasan a la cuenta,
+  salvo las suyas propias, quedándose el mejor permiso).
+
+## Compartir colecciones (web)
+El dueño de una colección puede compartirla de dos formas (reglas en `backend/app/access.py`,
+rutas en `backend/app/routes_sharing.py`):
+- **Enlace** `https://<web>/c/<token>` (uno por colección como mucho). Quien lo abre, con
+  cuenta o como invitado, se **une** a la colección como `viewer` (`via_link`): la juega en
+  vivo (ve los cambios del dueño) con su propio estado de sorteo, pero no la edita.
+  **Renovar** el enlace (nuevo token) o **desactivarlo** quita el acceso a todos los que solo
+  lo tenían por el enlace; las invitaciones por email se mantienen.
+- **Por email** a una cuenta registrada, como `viewer` (solo jugar) o `editor` (además
+  añade, cambia, borra e importa retos). Renombrar, borrar y compartir son solo del dueño.
+- Cualquiera con acceso puede **quitarla de su lista** (y pierde su progreso en ella) y,
+  con cuenta, **hacer una copia** propia de cualquier colección que vea (incluidas públicas).
+- Tablas: `collection_members (collection_id, owner_key, role, via_link)` y
+  `collection_links (collection_id, token)`, ambas con borrado en cascada de la colección.
+  Se crean al arrancar también en BD existentes (`SCHEMA_VERSION` no cambia).
+- La app móvil (offline) no comparte colecciones.
 
 ## Modelo de datos
 ### Challenge (reto)
@@ -69,6 +87,8 @@ id: int
 name: str              # obligatorio
 owner_id: int|null     # cuenta dueña; null = preset pública (solo lectura)
 preset: bool           # derivado: owner_id is null
+access: str            # qué puede hacer quien pide: "preset" | "owner" | "editor" | "viewer"
+owner_name: str|null   # nombre del dueño (null en las presets)
 created_at: str        # ISO 8601
 ```
 Cada reto pertenece a una colección. Las presets públicas existen siempre
@@ -113,15 +133,26 @@ configura `CORS_ORIGINS`. 🔒 = requiere cuenta · 👤 = requiere dueño (cuen
 - `POST   /api/auth/logout`           → 204 (borra la sesión y la cookie)
 - `GET    /api/auth/me`               → `Account` (401 sin sesión)
 
-- `GET    /api/collections`           → `Collection[]` (presets + las de la cuenta, si hay sesión)
+- `GET    /api/collections`           → `Collection[]` (presets, luego las propias, luego las compartidas con el dueño)
 - 🔒 `POST   /api/collections`        body `{name}` → `Collection` (201)
 - 🔒 `PUT    /api/collections/{id}`   body `{name?}` → `Collection` (403 en presets)
-- 🔒 `DELETE /api/collections/{id}`   → 204 (borra también sus retos y su estado; 403 en presets)
+- 🔒 `DELETE /api/collections/{id}`   → 204 (borra también sus retos y su estado; 403 en presets y en compartidas)
+- 🔒 `POST   /api/collections/{id}/copy` → `Collection` (201; copia propia, con sus retos, de cualquier colección visible; nombre + " (copia)")
+- 👤 `DELETE /api/collections/{id}/membership` → 204 (quitar de tu lista una compartida contigo y borrar tu progreso en ella; 404 si no lo está)
+- 🔒 `GET    /api/collections/{id}/sharing` → `Sharing` (solo el dueño: 403 en presets y compartidas)
+- 🔒 `POST   /api/collections/{id}/link`    → `Sharing` (crea el enlace o lo renueva; renovar expulsa a los que entraron por enlace)
+- 🔒 `DELETE /api/collections/{id}/link`    → `Sharing` (lo desactiva y expulsa a los que entraron por enlace)
+- 🔒 `POST   /api/collections/{id}/members` body `{email, role: "viewer"|"editor"}` → `Sharing`
+                                       (404 si no hay cuenta con ese email; 400 si es la tuya; si ya tenía acceso cambia su rol)
+- 🔒 `PUT    /api/collections/{id}/members/{account_id}` body `{role}` → `Sharing` (deja de depender del enlace)
+- 🔒 `DELETE /api/collections/{id}/members/{account_id}` → `Sharing`
+- `GET    /api/shared/{token}`        → `{collection_id, name, owner_name, challenges}` (404 si el enlace no existe o está desactivado)
+- 👤 `POST   /api/shared/{token}/join` → `Collection` (te une como `viewer`; no cambia nada si ya tenías acceso o eres el dueño)
 - `GET    /api/challenges?collection_id=`  → `Challenge[]` (colecciones visibles; `is_used` del dueño)
-- 🔒 `POST   /api/challenges`         body `{title, description?, required_users, involved_users?, repeatable?, collection_id?}` → `Challenge` (201)
-- 🔒 `PUT    /api/challenges/{id}`    body `{title?, description?, required_users?, involved_users?, repeatable?}` → `Challenge`
-- 🔒 `DELETE /api/challenges/{id}`    → 204
-- 🔒 `POST   /api/challenges/import`  body `{challenges: [{title, description?, required_users, involved_users?, repeatable?}], collection_id?}` → `{imported: int, skipped: int}`
+- 🔒 `POST   /api/challenges`  (dueño o `editor`; 403 en presets y para `viewer`)  body `{title, description?, required_users, involved_users?, repeatable?, collection_id?}` → `Challenge` (201)
+- 🔒 `PUT    /api/challenges/{id}`  (dueño o `editor`; 404 en presets, 403 para `viewer`)  body `{title?, description?, required_users?, involved_users?, repeatable?}` → `Challenge`
+- 🔒 `DELETE /api/challenges/{id}`  (como `PUT`)  → 204
+- 🔒 `POST   /api/challenges/import`  (como `POST /api/challenges`)  body `{challenges: [{title, description?, required_users, involved_users?, repeatable?}], collection_id?}` → `{imported: int, skipped: int}`
                                        Importa retos a una colección (`collection_id`, por defecto la colección por
                                        defecto) evitando duplicados: se omite (cuenta en `skipped`) cualquier reto cuyo
                                        título (sin espacios y sin distinguir mayúsculas) ya exista **en esa colección** o se
@@ -141,6 +172,16 @@ configura `CORS_ORIGINS`. 🔒 = requiere cuenta · 👤 = requiere dueño (cuen
 - 👤 `GET    /api/stats?collection_id=` → `{total: int, used: int, available: int, users: int}` (por colección si se indica)
   - `used` = cartas que **ya han salido** (`draw_count > 0`, incluidas repetibles); `available` = `total - used` = cartas **sin salir**.
 - `GET    /api/health`                → `{status:"ok"}`
+
+### Sharing
+```
+{
+  link: {token: str, created_at: str} | null,   # null = enlace desactivado
+  members: [{account_id, name, email: str|null, role: "viewer"|"editor", via_link: bool}],
+                                                # email solo de los invitados por email
+  guests: int                                   # invitados sin cuenta que entraron por el enlace
+}
+```
 
 ### DrawResult
 ```
@@ -198,7 +239,9 @@ públicos, cada uno con una `preset_key` estable. Se siembran en cada arranque d
 idempotente (solo los que falten). Sin jugadores por defecto.
 
 ## Tipos TS en frontend (deben reflejar lo de arriba)
-`src/types.ts` con `Challenge`, `Collection`, `Account`, `User`, `WordGroup`, `DrawResult`, `Stats`.
+`src/types.ts` con `Challenge`, `Collection`, `Account`, `User`, `WordGroup`, `DrawResult`, `Stats`, `Sharing`.
+La SPA lee `/c/<token>` al arrancar (`src/lib/shareLink.ts`), se une a la colección, la deja
+activa y limpia la URL; nginx (`try_files … /index.html`) y Vite ya sirven la SPA en esa ruta.
 Cliente API en `src/api.ts` usando rutas relativas `/api/...` (mismo origen vía nginx), con
 `credentials: same-origin` (cookie) y la cabecera `X-Guest-Key` (`src/lib/guest.ts`).
 En desarrollo, Vite proxya `/api` → `http://localhost:8000`.

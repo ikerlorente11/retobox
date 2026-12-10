@@ -170,6 +170,28 @@ def init_db() -> None:
                 created_at TEXT    NOT NULL
             );
 
+            -- Quién más puede ver una colección de una cuenta: invitados por
+            -- email (viewer o editor) o quien abrió su enlace (via_link = 1,
+            -- siempre viewer). owner_key es u:<account_id> o g:<guest_key>.
+            CREATE TABLE IF NOT EXISTS collection_members (
+                collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+                owner_key     TEXT    NOT NULL,
+                role          TEXT    NOT NULL DEFAULT 'viewer',
+                via_link      INTEGER NOT NULL DEFAULT 0,
+                created_at    TEXT    NOT NULL,
+                PRIMARY KEY (collection_id, owner_key)
+            );
+
+            -- Enlace para compartir una colección (uno como mucho; borrar la
+            -- fila lo desactiva y renovarlo cambia el token).
+            CREATE TABLE IF NOT EXISTS collection_links (
+                collection_id INTEGER PRIMARY KEY REFERENCES collections(id) ON DELETE CASCADE,
+                token         TEXT    NOT NULL UNIQUE,
+                created_at    TEXT    NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_collection_members_owner
+                ON collection_members(owner_key);
             CREATE INDEX IF NOT EXISTS idx_challenges_collection
                 ON challenges(collection_id);
             CREATE INDEX IF NOT EXISTS idx_collections_owner
@@ -211,12 +233,15 @@ def challenge_row_to_dict(row: sqlite3.Row) -> dict:
     }
 
 
-def collection_row_to_dict(row: sqlite3.Row) -> dict:
+def collection_row_to_dict(row: sqlite3.Row, access: str, owner_name: str | None = None) -> dict:
+    """``access`` is what the caller may do: preset, owner, editor or viewer."""
     return {
         "id": row["id"],
         "name": row["name"],
         "owner_id": row["owner_id"],
         "preset": row["owner_id"] is None,
+        "access": access,
+        "owner_name": owner_name,
         "created_at": row["created_at"],
     }
 
